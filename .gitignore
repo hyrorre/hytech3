@@ -3,6 +3,11 @@ dist
 .astro
 uploads
 data.db
+data.db-*
 .wrangler
 .env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
 .emdash/migrations.json

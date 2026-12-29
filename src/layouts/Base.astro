@@ -1,5 +1,9 @@
 ---
-import { getMenu, getEmDashCollection, getSiteSettings } from "emdash";
+import {
+	getEmDashCollection,
+	getMenuWithCacheHint,
+	getSiteSettingsWithCacheHint,
+} from "emdash";
 import {
 	WidgetArea,
 	EmDashHead,
@@ -39,15 +43,24 @@ const {
 	author,
 	content,
 } = Astro.props;
-const { siteTitle, siteTagline, siteLogo, siteFavicon } = resolveBlogSiteIdentity(await getSiteSettings());
-// If title already includes site title (from getSeoMeta), use as-is
-const fullTitle = title.includes(siteTitle) ? title : `${title} — ${siteTitle}`;
+const [settings, menuResult, footerPages] = await Promise.all([
+	getSiteSettingsWithCacheHint(),
+	getMenuWithCacheHint("primary"),
+	getEmDashCollection("pages", { limit: 3 }),
+]);
+if (Astro.cache?.enabled) {
+	Astro.cache.set(settings.cacheHint);
+	Astro.cache.set(menuResult.cacheHint);
+	Astro.cache.set(footerPages.cacheHint);
+}
 
-// Fetch primary menu defined in seed
-const menu = await getMenu("primary");
-
-// Fetch pages for footer
-const { entries: pages } = await getEmDashCollection("pages");
+const { siteTitle, siteTagline, siteLogo } = resolveBlogSiteIdentity(settings.data);
+const menu = menuResult.data;
+const titleIncludesSiteName =
+	title === siteTitle ||
+	title.endsWith(` | ${siteTitle}`) ||
+	title.endsWith(` — ${siteTitle}`);
+const fullTitle = titleIncludesSiteName ? title : `${title} — ${siteTitle}`;
 
 // Build public page context for plugin contributions
 // SEO data is passed here and rendered securely by EmDashHead
@@ -78,14 +91,12 @@ const isLoggedIn = !!Astro.locals.user;
 		<Font cssVariable="--font-sans" preload />
 		<Font cssVariable="--font-mono" />
 		<title>{fullTitle}</title>
-		{siteFavicon && <link rel="icon" href={siteFavicon} />}
 		<EmDashHead page={pageCtx} />
+		<link rel="alternate" type="application/rss+xml" title={`${siteTitle} RSS`} href="/rss.xml" />
 		<script is:inline>
 			// Apply theme immediately to prevent flash
 			(function () {
-				var c = document.cookie;
-				var i = c.indexOf("theme=");
-				var theme = i >= 0 ? c.slice(i + 6).split(";")[0] : null;
+				var theme = document.cookie.match(/(?:^|;\s*)theme=(dark|light)(?:;|$)/)?.[1];
 				if (theme === "dark" || theme === "light") {
 					document.documentElement.classList.add(theme);
 				} else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
@@ -96,8 +107,9 @@ const isLoggedIn = !!Astro.locals.user;
 	</head>
 	<body>
 		<EmDashBodyStart page={pageCtx} />
+		<a class="skip-link" href="#main">本文へ移動</a>
 		<header class="site-header">
-			<nav class="nav">
+			<nav class="nav" aria-label="メイン">
 				<a href="/" class="site-title">
 					{
 					  // siteLogo ? <img src={siteLogo.url} alt={siteLogo.alt || siteTitle} class="site-logo-img" /> : 
@@ -116,7 +128,11 @@ const isLoggedIn = !!Astro.locals.user;
 					<div class="nav-links">
 						{
 							menu?.items.map((item) => (
-								<a href={item.url} target={item.target}>
+								<a
+									href={item.url}
+									target={item.target}
+									rel={item.target === "_blank" ? "noopener noreferrer" : undefined}
+								>
 									{item.label}
 								</a>
 							))
@@ -133,7 +149,7 @@ const isLoggedIn = !!Astro.locals.user;
 			</nav>
 		</header>
 
-		<main>
+		<main id="main">
 			<slot />
 		</main>
 
@@ -155,9 +171,9 @@ const isLoggedIn = !!Astro.locals.user;
 							<li><a href="/">ホーム</a></li>
 							<li><a href="/posts">すべての記事</a></li>
 							{
-								pages.slice(0, 3).map((page) => (
+								footerPages.entries.map((page) => (
 									<li>
-										<a href={`/pages/${page.data.slug || page.id}`}>
+										<a href={`/pages/${page.id}`}>
 											{page.data.title}
 										</a>
 									</li>
@@ -201,7 +217,7 @@ const isLoggedIn = !!Astro.locals.user;
 							type="button"
 							class="theme-btn"
 							data-theme="light"
-							aria-label="Light mode"
+							aria-label="ライトモード"
 						>
 							<svg
 								width="16"
@@ -232,7 +248,7 @@ const isLoggedIn = !!Astro.locals.user;
 							type="button"
 							class="theme-btn"
 							data-theme="dark"
-							aria-label="Dark mode"
+							aria-label="ダークモード"
 						>
 							<svg
 								width="16"
@@ -251,7 +267,7 @@ const isLoggedIn = !!Astro.locals.user;
 							type="button"
 							class="theme-btn"
 							data-theme="system"
-							aria-label="System theme"
+							aria-label="端末の設定に合わせる"
 						>
 							<svg
 								width="16"
@@ -277,7 +293,7 @@ const isLoggedIn = !!Astro.locals.user;
 
 		<script>
 			// Theme switcher
-			const THEME_REGEX = /theme=([^;]+)/;
+			const THEME_REGEX = /(?:^|;\s*)theme=(dark|light)(?:;|$)/;
 			const themeBtns =
 				document.querySelectorAll<HTMLButtonElement>(".theme-btn");
 			const root = document.documentElement;
@@ -312,7 +328,9 @@ const isLoggedIn = !!Astro.locals.user;
 
 			function updateActiveBtn(theme: string) {
 				themeBtns.forEach((btn) => {
-					btn.classList.toggle("active", btn.dataset.theme === theme);
+					const active = btn.dataset.theme === theme;
+					btn.classList.toggle("active", active);
+					btn.setAttribute("aria-pressed", String(active));
 				});
 			}
 
@@ -350,6 +368,21 @@ const isLoggedIn = !!Astro.locals.user;
 			@layer base;
 
 			@layer base {
+				.skip-link {
+					position: fixed;
+					top: var(--spacing-2);
+					left: var(--spacing-2);
+					z-index: 1000;
+					padding: var(--spacing-2) var(--spacing-4);
+					background: var(--color-bg);
+					border-radius: var(--radius);
+					transform: translateY(calc(-100% - var(--spacing-4)));
+				}
+
+				.skip-link:focus {
+					transform: none;
+				}
+
 				*:where(:not([class*="emdash"]):not([class*="ec-"])),
 				*:where(:not([class*="emdash"]):not([class*="ec-"]))::before,
 				*:where(:not([class*="emdash"]):not([class*="ec-"]))::after {
@@ -992,17 +1025,15 @@ const isLoggedIn = !!Astro.locals.user;
 		</style>
 
 		<script>
-			// ⌘K / Ctrl+K to focus search
+			// Leave the browser shortcut alone on pages without a visible search box.
 			document.addEventListener("keydown", (e) => {
-				if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-					e.preventDefault();
-					const searchInput = document.querySelector(
-						".site-search-input"
-					) as HTMLInputElement;
-					if (searchInput) {
-						searchInput.focus();
-					}
-				}
+				if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "k") return;
+				const searchInput = document.querySelector<HTMLInputElement>(
+					".site-search-input, .search-input"
+				);
+				if (!searchInput?.getClientRects().length) return;
+				e.preventDefault();
+				searchInput.focus();
 			});
 		</script>
 		<EmDashBodyEnd page={pageCtx} />

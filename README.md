@@ -1,19 +1,14 @@
 # EmDash Blog Template (Cloudflare)
 
-A clean, minimal blog built with [EmDash](https://github.com/emdash-cms/emdash) and deployed on Cloudflare Workers with D1 and R2.
-
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/emdash-cms/templates/tree/main/blog-cloudflare)
-
-![Blog template homepage](https://raw.githubusercontent.com/emdash-cms/emdash/main/assets/templates/blog/latest/homepage-light-desktop.jpg)
+This Japanese blog runs on Cloudflare Workers with D1 and R2. It incorporates changes from the [EmDash 1.8 Cloudflare blog template](https://github.com/emdash-cms/templates/tree/97f59b299a35a4459b2a3ede6d34243d1ab44070/blog-cloudflare) while keeping the existing layout, Noto Sans JP, and YYYY-MM-DD dates.
 
 ## What's Included
 
 - Featured post hero on the homepage
-- Post archive with reading time estimates
-- Category and tag archives
-- Full-text search
-- RSS feed
-- SEO metadata and JSON-LD
+- Reading time estimates and paginated post, category, and tag archives (20 posts per page)
+- Full-text search with highlighted matches (30 results per page)
+- Japanese RSS feed
+- Draft previews and SEO metadata for posts and pages
 - Dark/light mode
 - Forms plugin and webhook notifier
 
@@ -30,13 +25,6 @@ A clean, minimal blog built with [EmDash](https://github.com/emdash-cms/emdash) 
 | Static pages | `/pages/:slug` |
 | 404 | fallback |
 
-## Screenshots
-
-| | Desktop | Mobile |
-|---|---|---|
-| Light | ![homepage light desktop](https://raw.githubusercontent.com/emdash-cms/emdash/main/assets/templates/blog/latest/homepage-light-desktop.jpg) | ![homepage light mobile](https://raw.githubusercontent.com/emdash-cms/emdash/main/assets/templates/blog/latest/homepage-light-mobile.jpg) |
-| Dark | ![homepage dark desktop](https://raw.githubusercontent.com/emdash-cms/emdash/main/assets/templates/blog/latest/homepage-dark-desktop.jpg) | ![homepage dark mobile](https://raw.githubusercontent.com/emdash-cms/emdash/main/assets/templates/blog/latest/homepage-dark-mobile.jpg) |
-
 ## Infrastructure
 
 - **Runtime:** Cloudflare Workers
@@ -51,6 +39,7 @@ Use Node.js 22.23.4 or newer. The repository tracks `bun.lock`. To reproduce the
 ```bash
 bun install --frozen-lockfile
 bun run typecheck
+node --test
 bun run dev
 ```
 
@@ -58,9 +47,29 @@ The Cloudflare adapter uses local D1 during development. The `bootstrap` script 
 
 The `overrides` in `package.json` select security fixes for the HTML and CSS parsers used by EmDash and SVGO. Review them when upgrading those dependencies. Keep `css-select` compatible with `domutils` and run `bun audit` after updating the lockfile.
 
+## Upgrading an existing D1 blog
+
+New blogs get the collection settings from `seed/seed.json` during setup. For an existing blog, back up D1 before upgrading EmDash. Let EmDash finish its automatic migrations on the first request to version 1.8. Do not re-seed a live blog.
+
+The [collection upgrade](scripts/upgrade-blog-collections.sql) enables draft previews for posts and pages and the SEO panel for pages. It fills in missing URL patterns with `/posts/{slug}` and `/pages/{slug}`. It preserves custom patterns, other collection features and existing content. You can safely run it more than once.
+
+Test against an initialized local D1 database first.
+
+```bash
+bunx wrangler d1 execute DB --local --file scripts/upgrade-blog-collections.sql
+```
+
+After verifying the backup and confirming that `DB` points to the intended database (`hytech-db` in `wrangler.jsonc`), apply the same settings to the remote database.
+
+```bash
+bunx wrangler d1 execute DB --remote --file scripts/upgrade-blog-collections.sql
+```
+
+Open a draft in the admin panel and check that Preview opens the correct URL. The public URL must still return 404 for an unpublished draft. Check the SEO panel on a page as well.
+
 ## Deploying
 
-Before the first deployment from EmDash 0.10 to 1.8, back up D1. EmDash runs database migrations automatically at runtime. Check the Worker bundle and bindings locally before deploying.
+For an upgrade from EmDash 0.10, follow the [existing D1 blog instructions](#upgrading-an-existing-d1-blog) above. Check the Worker bundle and bindings locally before deploying.
 
 ```bash
 bun run build
@@ -71,6 +80,5 @@ Run `bun run deploy` to publish. Keep `@astrojs/cloudflare` on 14.x while the pr
 
 ## See Also
 
-- [Node.js variant](../blog) -- same template using SQLite and local file storage
-- [All templates](../)
+- [Upstream templates](https://github.com/emdash-cms/templates)
 - [EmDash documentation](https://github.com/emdash-cms/emdash/tree/main/docs)

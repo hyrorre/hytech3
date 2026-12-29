@@ -1,68 +1,34 @@
 ---
-import {
-	getEmDashCollection,
-	getTermsForEntries,
-	getSiteSettings,
-} from "emdash";
+import { getEmDashCollection, getSiteSettings } from "emdash";
 import { Image } from "emdash/ui";
 import Base from "../layouts/Base.astro";
+import BylineAvatar from "../components/BylineAvatar.astro";
 import PostCard from "../components/PostCard.astro";
 import { getReadingTime } from "../utils/reading-time";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
 import { formatDate } from "../utils/date";
 
-// Limit to what we render (1 featured + 6 grid). The DB does the slicing
-// instead of fetching every post and discarding the tail in JS.
-const POSTS_PER_PAGE = 7;
+const GRID_SIZE = 6;
 
-const [{ entries: posts, cacheHint }, settings] = await Promise.all([
+const [{ entries: posts, error, cacheHint, hasMore }, settings] = await Promise.all([
 	getEmDashCollection("posts", {
 		orderBy: { published_at: "desc" },
-		limit: POSTS_PER_PAGE + 1, // +1 to detect "view all" need
+		limit: GRID_SIZE + 1, // Up to one featured post in addition to the grid
 	}),
 	getSiteSettings(),
 ]);
 const { siteTitle, siteTagline } = resolveBlogSiteIdentity(settings);
 
-Astro.cache.set(cacheHint);
+if (error) throw error;
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 
-// Trim the lookahead post used to detect overflow
-const visiblePosts = posts.slice(0, POSTS_PER_PAGE);
-const hasMorePosts = posts.length > POSTS_PER_PAGE;
+const featuredPost = posts.find((post) => post.data.featured_image);
+const remaining = posts.filter((post) => post !== featuredPost);
+const gridPosts = remaining.slice(0, GRID_SIZE);
+const hasMorePosts = hasMore || remaining.length > GRID_SIZE;
 
-// Find the first post with a featured image for the hero
-const featuredPost = visiblePosts.find((p) => p.data.featured_image);
-const featuredIndex = featuredPost ? visiblePosts.indexOf(featuredPost) : -1;
-
-// Get remaining posts (exclude featured if found, limit to 6 for grid)
-const gridPosts = visiblePosts.filter((_, i) => i !== featuredIndex).slice(0, 6);
-
-// Single batched query for tags across the featured post + grid posts.
-// Avoids the N+1 pattern of calling getEntryTerms() per entry.
-// Bylines are already hydrated on entry.data.bylines by getEmDashCollection.
-const tagEntryIds = [
-	...(featuredPost ? [featuredPost.data.id] : []),
-	...gridPosts.map((p) => p.data.id),
-];
-const tagsByEntry = await getTermsForEntries("posts", tagEntryIds, "tag");
-
-const featuredTags = featuredPost
-	? (tagsByEntry.get(featuredPost.data.id) ?? []).map((t) => ({
-			slug: t.slug,
-			label: t.label,
-		}))
-	: [];
+const featuredTags = featuredPost?.data.terms?.tag ?? [];
 const featuredBylines = featuredPost?.data.bylines ?? [];
-
-const gridPostsWithTags = gridPosts.map((post) => ({
-	post,
-	tags: (tagsByEntry.get(post.data.id) ?? []).map((t) => ({
-		slug: t.slug,
-		label: t.label,
-	})),
-	bylines: post.data.bylines ?? [],
-}));
-
 ---
 
 <Base title={siteTitle} description={siteTagline}>
@@ -95,13 +61,7 @@ const gridPostsWithTags = gridPosts.map((post) => ({
 													<>
 														{index > 0 && <span class="byline-sep">,</span>}
 														<span class="featured-byline">
-															{credit.byline.avatarMediaId && (
-																<img
-																	src={`/_emdash/api/media/file/${credit.byline.avatarMediaId}`}
-																	alt={credit.byline.displayName}
-																	class="featured-byline-avatar"
-																/>
-															)}
+															<BylineAvatar byline={credit.byline} class="featured-byline-avatar" />
 															<span class="featured-byline-name">
 																{credit.byline.displayName}
 															</span>
@@ -149,7 +109,7 @@ const gridPostsWithTags = gridPosts.map((post) => ({
 				)}
 
 				{/* Latest Posts */}
-				{gridPostsWithTags.length > 0 && (
+				{gridPosts.length > 0 && (
 					<section class="posts-section">
 						<header class="section-header">
 							<h2 class="section-title">最新記事</h2>
@@ -160,16 +120,16 @@ const gridPostsWithTags = gridPosts.map((post) => ({
 							)}
 						</header>
 						<div class="posts-grid">
-							{gridPostsWithTags.map(({ post, tags, bylines }) => (
+							{gridPosts.map((post) => (
 								<PostCard
-									title={post.data.title ?? "Untitled"}
+									title={post.data.title ?? "無題"}
 									excerpt={post.data.excerpt}
 									featuredImage={post.data.featured_image}
 									href={`/posts/${post.id}`}
 									date={post.data.publishedAt ?? undefined}
 									readingTime={getReadingTime(post.data.content)}
-									tags={tags}
-									bylines={bylines}
+									tags={post.data.terms?.tag}
+									bylines={post.data.bylines}
 								/>
 							))}
 						</div>
@@ -356,6 +316,7 @@ const gridPostsWithTags = gridPosts.map((post) => ({
 
 	.section-link {
 		font-size: var(--font-size-sm);
+		line-height: var(--leading-tight);
 		color: var(--color-accent);
 		text-decoration: none;
 		transition: color var(--transition-fast);

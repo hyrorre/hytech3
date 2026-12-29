@@ -1,24 +1,28 @@
 import type { APIRoute } from 'astro'
-import { getEmDashCollection, getSiteSettings } from 'emdash'
+import { getEmDashCollection, getSiteSettingsWithCacheHint } from 'emdash'
 
 import { resolveBlogSiteIdentity } from '../utils/site-identity'
 
-export const GET: APIRoute = async ({ site, url }) => {
-  const siteUrl = site?.toString() || url.origin
-  const { siteTitle, siteTagline } = resolveBlogSiteIdentity(await getSiteSettings())
+export const GET: APIRoute = async ({ site, url, cache }) => {
+  const siteUrl = site ?? new URL(url.origin)
+  const [settings, posts] = await Promise.all([
+    getSiteSettingsWithCacheHint(),
+    getEmDashCollection('posts', { orderBy: { published_at: 'desc' }, limit: 20 })
+  ])
+  if (posts.error) throw posts.error
+  if (cache?.enabled) {
+    cache.set(settings.cacheHint)
+    cache.set(posts.cacheHint)
+  }
+  const { siteTitle, siteTagline } = resolveBlogSiteIdentity(settings.data)
 
-  const { entries: posts } = await getEmDashCollection('posts', {
-    orderBy: { published_at: 'desc' },
-    limit: 20
-  })
-
-  const items = posts
+  const items = posts.entries
     .map((post) => {
       if (!post.data.publishedAt) return null
       const pubDate = post.data.publishedAt.toUTCString()
 
-      const postUrl = `${siteUrl}/posts/${post.id}`
-      const title = escapeXml(post.data.title || 'Untitled')
+      const postUrl = escapeXml(new URL(`/posts/${post.id}`, siteUrl).href)
+      const title = escapeXml(post.data.title || '無題')
       const description = escapeXml(post.data.excerpt || '')
 
       return `    <item>
@@ -37,9 +41,9 @@ export const GET: APIRoute = async ({ site, url }) => {
   <channel>
     <title>${escapeXml(siteTitle)}</title>
     <description>${escapeXml(siteTagline)}</description>
-    <link>${siteUrl}</link>
-    <atom:link href="${siteUrl}/rss.xml" rel="self" type="application/rss+xml"/>
-    <language>en-us</language>
+    <link>${escapeXml(siteUrl.href)}</link>
+    <atom:link href="${escapeXml(new URL('/rss.xml', siteUrl).href)}" rel="self" type="application/rss+xml"/>
+    <language>ja</language>
     <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
 ${items}
   </channel>

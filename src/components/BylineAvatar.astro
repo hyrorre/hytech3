@@ -1,0 +1,17 @@
+---
+import type { BylineSummary } from "emdash";
+
+interface Props {
+	byline: BylineSummary;
+	class: string;
+}
+
+const { byline, ...attributes } = Astro.props;
+const key = byline.avatarStorageKey;
+const src = key
+	? (Astro.locals.emdash?.getPublicMediaUrl?.(key) ??
+		`/_emdash/api/media/file/${key.split("/").map(encodeURIComponent).join("/")}`)
+	: null;
+---
+
+{src && <img {...attributes} src={src} alt="" loading="lazy" decoding="async" />}

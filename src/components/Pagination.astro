@@ -1,0 +1,51 @@
+---
+interface Props {
+	cursor?: string;
+	nextCursor?: string;
+	query?: string;
+}
+
+const { cursor, nextCursor, query } = Astro.props;
+
+function pageUrl(value?: string) {
+	const params = new URLSearchParams();
+	if (query) params.set("q", query);
+	if (value) params.set("cursor", value);
+	return Astro.url.pathname + (params.size ? `?${params}` : "");
+}
+---
+
+{
+	(cursor || nextCursor) && (
+		<nav class="pagination" aria-label="ページ送り">
+			{cursor && <a href={pageUrl()} rel="first">← 最初のページ</a>}
+			{nextCursor && <a href={pageUrl(nextCursor)} rel="next">次のページ →</a>}
+		</nav>
+	)
+}
+
+<style>
+	.pagination {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--spacing-4);
+		margin-top: var(--spacing-8);
+		padding-top: var(--spacing-6);
+		border-top: 1px solid var(--color-border-subtle);
+		font-size: var(--font-size-sm);
+		font-weight: 500;
+	}
+
+	.pagination a {
+		color: var(--color-accent);
+		padding-block: var(--spacing-2);
+	}
+
+	.pagination a:hover {
+		color: var(--color-accent-hover);
+	}
+
+	.pagination a[rel="next"] {
+		margin-left: auto;
+	}
+</style>

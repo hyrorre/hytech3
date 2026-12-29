@@ -1,32 +1,21 @@
 ---
-import { getEmDashCollection, getTermsForEntries } from "emdash";
+import BylineAvatar from "../../components/BylineAvatar.astro";
+import Pagination from "../../components/Pagination.astro";
+import { getPostPage } from "../../utils/archive";
 import Base from "../../layouts/Base.astro";
 import { getReadingTime } from "../../utils/reading-time";
 import { formatDate } from "../../utils/date";
 
-// Sort in the database rather than in JS — lets the DB use its index on
-// published_at and avoids a full-table scan on the client.
-const { entries: posts, cacheHint } = await getEmDashCollection("posts", {
-	orderBy: { published_at: "desc" },
-});
+const page = await getPostPage(Astro.url);
+if (!page) return Astro.rewrite("/404");
+if (Astro.cache?.enabled) Astro.cache.set(page.cacheHint);
 
-Astro.cache.set(cacheHint);
-
-// Single batched query for tags across all posts, instead of one
-// getEntryTerms() call per post (which would be N round-trips).
-// Bylines are already hydrated on entry.data.bylines.
-const tagsByEntry = await getTermsForEntries(
-	"posts",
-	posts.map((p) => p.data.id),
-	"tag",
-);
-
+const { entries: posts, cursor, nextCursor } = page;
 const postsWithTags = posts.map((post) => ({
 	post,
-	tags: tagsByEntry.get(post.data.id) ?? [],
+	tags: post.data.terms?.tag ?? [],
 	bylines: post.data.bylines ?? [],
 }));
-
 ---
 
 <Base title="すべての記事" description="ブログのすべての記事を表示します">
@@ -34,13 +23,15 @@ const postsWithTags = posts.map((post) => ({
 		<header class="page-header">
 			<h1 class="page-title">すべての記事</h1>
 			<p class="page-description">
-				全 {posts.length} 件の記事
+				{cursor || nextCursor ? "このページ" : "全"} {posts.length} 件の記事
 			</p>
 		</header>
 
 		{
 			posts.length === 0 ? (
-				<p class="empty">記事がまだありません。</p>
+				<p class="empty">
+					{cursor ? "これ以上の記事はありません。" : "記事がまだありません。"}
+				</p>
 			) : (
 				<div class="posts-list">
 					{postsWithTags.map(({ post, tags, bylines }) => (
@@ -54,13 +45,7 @@ const postsWithTags = posts.map((post) => ({
 													<>
 														{index > 0 && <span class="byline-sep">,</span>}
 														<span class="post-byline">
-															{credit.byline.avatarMediaId && (
-																<img
-																	src={`/_emdash/api/media/file/${credit.byline.avatarMediaId}`}
-																	alt={credit.byline.displayName}
-																	class="post-byline-avatar"
-																/>
-															)}
+															<BylineAvatar byline={credit.byline} class="post-byline-avatar" />
 															<span class="post-byline-name">
 																{credit.byline.displayName}
 															</span>
@@ -99,6 +84,7 @@ const postsWithTags = posts.map((post) => ({
 				</div>
 			)
 		}
+		<Pagination cursor={cursor} nextCursor={nextCursor} />
 	</div>
 </Base>
 

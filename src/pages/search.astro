@@ -1,18 +1,59 @@
 ---
 export const prerender = false;
 
-import { search } from "emdash";
+import { InvalidCursorError, search, SearchUnavailableError, type SearchResponse } from "emdash";
+import Pagination from "../components/Pagination.astro";
 import Base from "../layouts/Base.astro";
 
 const query = Astro.url.searchParams.get("q")?.trim() || "";
+const cursor = query ? Astro.url.searchParams.get("cursor") || undefined : undefined;
+let response: SearchResponse = { items: [] };
+let unavailable = false;
 
-// Use the FTS-backed search() API instead of loading every post and
-// filtering in JS. FTS scales as the post count grows, returns ranked
-// results, and handles tokenization/stemming. Templates that grep all
-// post bodies in JS quickly become unusable past a few hundred posts.
-const { items: results } = query
-	? await search(query, { collections: ["posts"], limit: 30 })
-	: { items: [] };
+if (query) {
+	try {
+		response = await search(query, { collections: ["posts"], limit: 30, cursor });
+	} catch (error) {
+		if (error instanceof InvalidCursorError) return Astro.rewrite("/404");
+		if (!(error instanceof SearchUnavailableError)) throw error;
+		unavailable = true;
+		Astro.response.status = 503;
+		Astro.response.headers.set("Cache-Control", "no-store");
+	}
+}
+
+// EmDash escapes the snippet and adds only <mark> tags. If it covers the
+// entire title, highlight the heading instead of repeating it below.
+function escapeTitle(text: string) {
+	return text
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("'", "&#39;");
+}
+
+const { nextCursor } = response;
+const results = response.items.map((result) => {
+	const title = result.title ?? "無題";
+	const isTitle = result.snippet?.replaceAll(/<\/?mark>/g, "") === escapeTitle(title);
+	return {
+		href: `/posts/${result.slug ?? result.id}`,
+		title,
+		highlightedTitle: isTitle ? result.snippet : undefined,
+		snippet: isTitle ? undefined : result.snippet,
+	};
+});
+
+let summary = "";
+if (results.length > 0) {
+	const scope = cursor || nextCursor ? "このページに " : "";
+	summary = `「${query}」の検索結果（${scope}${results.length} 件）`;
+} else if (cursor) {
+	summary = "これ以上の検索結果はありません。";
+} else if (query) {
+	summary = `「${query}」に一致する結果はありませんでした。`;
+}
 ---
 
 <Base
@@ -22,26 +63,25 @@ const { items: results } = query
 	<section class="search-page">
 		<h1 class="search-title">検索</h1>
 
-		<form method="get" action="/search" class="search-form">
+		<form method="get" action="/search" role="search" class="search-form">
 			<input
 				type="search"
 				name="q"
+				aria-label="検索キーワード"
 				value={query}
 				placeholder="キーワードを入力..."
 				class="search-input"
-				autofocus
+				autofocus={!query}
 			/>
 			<button type="submit" class="search-button">検索</button>
 		</form>
 
 		{
-			query && (
-				<p class="search-summary">
-					{results.length === 0
-						? `"${query}" に一致する結果はありませんでした`
-						: `"${query}" の検索結果: ${results.length} 件`}
+			unavailable ? (
+				<p class="search-summary" role="alert">
+					現在、検索を利用できません。<a href="/posts">記事一覧</a>からお探しください。
 				</p>
-			)
+			) : summary && <p class="search-summary">{summary}</p>
 		}
 
 		{
@@ -49,13 +89,12 @@ const { items: results } = query
 				<ol class="search-results">
 					{results.map((result) => (
 						<li class="search-result">
-							<a
-								href={`/posts/${result.slug ?? result.id}`}
-								class="result-link"
-							>
-								<h2 class="result-title">
-									{result.title ?? "Untitled"}
-								</h2>
+							<a href={result.href} class="result-link">
+								{result.highlightedTitle ? (
+									<h2 class="result-title" set:html={result.highlightedTitle} />
+								) : (
+									<h2 class="result-title">{result.title}</h2>
+								)}
 								{result.snippet && (
 									<p class="result-snippet" set:html={result.snippet} />
 								)}
@@ -65,6 +104,7 @@ const { items: results } = query
 				</ol>
 			)
 		}
+		{!unavailable && <Pagination cursor={cursor} nextCursor={nextCursor} query={query} />}
 
 		{!query && <p class="search-hint">キーワードを入力して記事を検索してください。</p>}
 	</section>
@@ -75,6 +115,7 @@ const { items: results } = query
 		max-width: var(--max-width);
 		margin: 0 auto;
 		padding: var(--spacing-8) var(--spacing-6) var(--spacing-16);
+		overflow-wrap: anywhere;
 	}
 
 	.search-title {
@@ -90,6 +131,7 @@ const { items: results } = query
 
 	.search-input {
 		flex: 1;
+		min-width: 0;
 		padding: var(--spacing-2) var(--spacing-4);
 		font-size: var(--font-size-base);
 		border: 1px solid var(--color-border);
@@ -173,6 +215,7 @@ const { items: results } = query
 	}
 
 	/* FTS returns <mark> wrapping the matched terms */
+	.result-title :global(mark),
 	.result-snippet :global(mark) {
 		background: var(--color-accent-ring, rgba(99, 102, 241, 0.2));
 		color: inherit;
