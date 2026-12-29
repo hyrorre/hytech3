@@ -1,0 +1,201 @@
+---
+import LiveSearch from "emdash/ui/search";
+---
+
+<div class="header-search" role="search" aria-label="サイト内検索">
+	<a href="/search" class="search-link" aria-label="検索ページを開く">
+		<svg
+			width="18" height="18" viewBox="0 0 24 24" fill="none"
+			stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"
+		>
+			<circle cx="10.5" cy="10.5" r="7" />
+			<path d="m16 16 5 5" />
+		</svg>
+	</a>
+	<LiveSearch
+		placeholder="検索"
+		collections={["posts", "pages"]}
+		searchPage="/search"
+		minChars={1}
+		limit={6}
+		showSnippets={false}
+		inputClass="site-search-input"
+		resultsClass="site-search-results"
+	>
+		<div slot="loading" class="emdash-live-search-loading" role="status">検索中…</div>
+		<div slot="no-results" class="emdash-live-search-no-results" role="status">
+			候補が見つかりませんでした。
+		</div>
+		<a slot="result" class="emdash-live-search-result" href="">
+			<span class="emdash-live-search-result-title"></span>
+			<span class="page-label">固定ページ</span>
+		</a>
+	</LiveSearch>
+	<kbd aria-hidden="true">Ctrl K</kbd>
+</div>
+
+<script>
+	const input = document.querySelector<HTMLInputElement>(".site-search-input");
+	const shortcut = document.querySelector(".header-search kbd");
+	if (shortcut && /Mac|iPhone|iPad/.test(navigator.platform)) {
+		shortcut.textContent = "⌘ K";
+	}
+	input?.setAttribute("aria-label", "記事と固定ページを検索");
+	input?.setAttribute("aria-keyshortcuts", "Control+k Meta+k");
+
+	// Returning to the input with a click or shortcut should clear keyboard selection.
+	input?.addEventListener("focus", () => {
+		document.querySelector(".site-search-results .focused")?.classList.remove("focused");
+	});
+
+	// Safari can fire compositionend just before the Enter keydown that confirmed it.
+	let justComposed = false;
+	input?.addEventListener("compositionend", () => {
+		justComposed = true;
+		setTimeout(() => { justComposed = false; }, 0);
+	});
+	input?.addEventListener("keydown", (event) => {
+		if (event.isComposing || (justComposed && event.key === "Enter")) {
+			event.stopImmediatePropagation();
+		}
+	}, { capture: true });
+</script>
+
+<style>
+	.header-search {
+		position: relative;
+		flex: none;
+		font-size: var(--font-size-sm);
+		--emdash-search-border-focus: var(--color-accent);
+		--emdash-search-muted: var(--color-text-secondary);
+	}
+
+	.search-link {
+		display: grid;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		color: var(--color-text-secondary);
+		border-radius: var(--radius-lg);
+	}
+
+	.search-link:hover {
+		color: var(--color-accent);
+	}
+
+	/* The link also works without JavaScript and before the component upgrades. */
+	.header-search :global(emdash-live-search),
+	.header-search kbd {
+		display: none;
+	}
+
+	@media (min-width: 801px) {
+		.header-search :global(emdash-live-search:defined) {
+			display: block;
+			width: var(--search-input-width);
+		}
+
+		.header-search:has(:global(emdash-live-search:defined)) .search-link {
+			position: absolute;
+			inset: 0 auto 0 0;
+			height: 100%;
+			width: 36px;
+			z-index: 1;
+		}
+
+		.header-search:not(:focus-within) :global(emdash-live-search:defined:has(:placeholder-shown)) ~ kbd {
+			display: block;
+			position: absolute;
+			right: var(--spacing-2);
+			top: 50%;
+			transform: translateY(-50%);
+			pointer-events: none;
+			padding: 1px var(--spacing-1);
+			border-radius: var(--radius);
+			border: 1px solid var(--color-border);
+			font: 0.6875rem/1.4 var(--font-mono);
+			color: var(--color-text-secondary);
+		}
+	}
+
+	.header-search :global(.site-search-input) {
+		box-sizing: border-box;
+		width: 100%;
+		height: 36px;
+		padding: 0 var(--spacing-3) 0 36px;
+		border-radius: var(--radius-lg);
+		font: inherit;
+		transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+	}
+
+	.header-search :global(.site-search-input::placeholder) {
+		color: var(--color-text-secondary);
+	}
+
+	.header-search :global(.site-search-input:focus) {
+		border-color: var(--color-accent);
+		box-shadow: 0 0 0 3px var(--color-accent-ring);
+	}
+
+	.header-search :global(.site-search-results) {
+		left: auto;
+		right: 0;
+		width: min(22rem, 85vw);
+		max-height: min(24rem, 65vh);
+		margin-top: var(--spacing-2);
+		border-radius: var(--radius-lg);
+		box-shadow: var(--shadow-dropdown);
+		overflow-wrap: anywhere;
+	}
+
+	.header-search:not(:focus-within) :global(.site-search-results),
+	.header-search :global(.site-search-input:placeholder-shown + .site-search-results) {
+		display: none;
+	}
+
+	.emdash-live-search-loading,
+	.emdash-live-search-no-results {
+		padding: var(--spacing-4);
+		color: var(--color-text-secondary);
+		text-align: center;
+	}
+
+	.emdash-live-search-result {
+		display: flex;
+		align-items: center;
+		gap: var(--spacing-3);
+		padding: var(--spacing-3) var(--spacing-4);
+		color: var(--color-text);
+		text-decoration: none;
+		line-height: var(--leading-normal);
+	}
+
+	.emdash-live-search-result + .emdash-live-search-result {
+		border-top: 1px solid var(--color-border-subtle);
+	}
+
+	.emdash-live-search-result:is(:hover, :focus) {
+		background: var(--color-surface);
+		color: var(--color-accent);
+	}
+
+	.emdash-live-search-result:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: -2px;
+	}
+
+	.page-label {
+		display: none;
+		flex: none;
+		margin-left: auto;
+		padding: 0 var(--spacing-1);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius);
+		font-size: var(--font-size-xs);
+		color: var(--color-text-secondary);
+	}
+
+	[data-collection="pages"] .page-label {
+		display: inline;
+	}
+</style>

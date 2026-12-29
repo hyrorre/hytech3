@@ -94,11 +94,33 @@ const publishDate = formatDate(post.data.publishedAt);
 	content={{ collection: "posts", id: post.data.id, slug }}
 >
 	<article class="article">
-		{/* Hero: Full-width featured image */}
+		<header class="article-header">
+			<h1 class="article-title" {...post.edit.title}>{post.data.title}</h1>
+			{
+				post.data.excerpt && (
+					<p class="article-excerpt" {...post.edit.excerpt}>{post.data.excerpt}</p>
+				)
+			}
+			<div class="article-meta">
+				{
+					bylines.length > 0 && (
+						<span class="article-meta-byline">
+							{bylines.map((credit) => credit.byline.displayName).join("、")}
+						</span>
+					)
+				}
+				{publishDate && <time datetime={post.data.publishedAt?.toISOString()}>{publishDate}</time>}
+				<span>{readingTime} 分</span>
+			</div>
+		</header>
 		{
 			post.data.featured_image && (
 				<div class="article-hero" {...post.edit.featured_image}>
-					<Image image={post.data.featured_image} />
+					<Image
+						image={post.data.featured_image}
+						sizes="(min-width: 1200px) 1152px, 96vw"
+						priority
+					/>
 				</div>
 			)
 		}
@@ -163,41 +185,6 @@ const publishDate = formatDate(post.data.publishedAt);
 
 			{/* Main content */}
 			<div class="article-main">
-				<header class="article-header">
-					<div class="article-meta">
-						{
-							bylines.length > 0 && (
-								<>
-									<span class="article-meta-byline">
-										{bylines.map((credit, i) => (
-											<>
-												{i > 0 && ", "}
-												{credit.byline.displayName}
-											</>
-										))}
-									</span>
-									<span class="meta-dot" />
-								</>
-							)
-						}
-						{
-							publishDate && (
-								<>
-									<time>{publishDate}</time>
-									<span class="meta-dot" />
-								</>
-							)
-						}
-						<span>{readingTime} 分</span>
-					</div>
-					<h1 class="article-title" {...post.edit.title}>{post.data.title}</h1>
-					{
-						post.data.excerpt && (
-							<p class="article-excerpt" {...post.edit.excerpt}>{post.data.excerpt}</p>
-						)
-					}
-				</header>
-
 				<div class="article-content">
 					<PortableText value={post.data.content} />
 				</div>
@@ -323,12 +310,12 @@ const publishDate = formatDate(post.data.publishedAt);
 
 	/* Hero image - full width within container */
 	.article-hero {
-		margin: var(--spacing-16) var(--spacing-6);
+		margin: var(--spacing-10) var(--spacing-6) 0;
 		border-radius: var(--radius-lg);
 		overflow: hidden;
 	}
 
-	.article-hero img {
+	.article-hero :global(img) {
 		width: 100%;
 		height: auto;
 		max-height: 500px;
@@ -344,7 +331,7 @@ const publishDate = formatDate(post.data.publishedAt);
 		gap: var(--spacing-10);
 		justify-content: center;
 		padding: 0 var(--spacing-6);
-		margin: var(--spacing-16) 0;
+		margin: var(--spacing-12) 0 var(--spacing-16);
 	}
 
 	/* Left column: Meta */
@@ -443,23 +430,11 @@ const publishDate = formatDate(post.data.publishedAt);
 	}
 
 	.article-header {
-		margin-bottom: var(--spacing-10);
-	}
-
-	.article-header .article-meta {
-		display: none;
-		align-items: center;
-		flex-wrap: wrap;
-		column-gap: var(--spacing-3);
-		row-gap: var(--spacing-1);
-		font-size: var(--font-size-sm);
-		color: var(--color-muted);
-		margin-bottom: var(--spacing-4);
-	}
-
-	.article-meta-byline {
-		font-weight: 500;
-		color: var(--color-text-secondary);
+		display: flex;
+		flex-direction: column;
+		gap: var(--spacing-4);
+		padding: var(--spacing-12) var(--spacing-6) 0;
+		overflow-wrap: anywhere;
 	}
 
 	.article-title {
@@ -467,13 +442,34 @@ const publishDate = formatDate(post.data.publishedAt);
 		font-weight: 700;
 		line-height: var(--leading-tight);
 		letter-spacing: var(--tracking-tight);
-		margin-bottom: var(--spacing-4);
+		text-wrap: balance;
 	}
 
 	.article-excerpt {
+		max-width: 40em;
 		font-size: var(--font-size-xl);
 		line-height: var(--leading-relaxed);
 		color: var(--color-text-secondary);
+	}
+
+	.article-meta {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--spacing-1) var(--spacing-4);
+		font-size: var(--font-size-sm);
+		color: var(--color-text-secondary);
+	}
+
+	.article-meta-byline {
+		font-weight: 500;
+	}
+
+	/* Without a hero the desktop author column is already next to the heading. */
+	@media (min-width: 1101px) {
+		.article:not(:has(.article-hero)) .article-meta {
+			display: none;
+		}
 	}
 
 	/* Article content typography */
@@ -888,7 +884,6 @@ const publishDate = formatDate(post.data.publishedAt);
 	.more-grid {
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
-		grid-template-rows: repeat(5, auto);
 		gap: var(--spacing-8);
 	}
 
@@ -903,19 +898,20 @@ const publishDate = formatDate(post.data.publishedAt);
 		.article-sidebar {
 			display: none;
 		}
-
-		.article-header .article-meta {
-			display: flex;
-		}
 	}
 
 	@media (max-width: 900px) {
+		.article-header {
+			padding: var(--spacing-8) var(--spacing-4) 0;
+		}
+
 		.article-hero {
-			margin: var(--spacing-4) var(--spacing-4) var(--spacing-8);
+			margin: var(--spacing-6) var(--spacing-4) 0;
 			border-radius: var(--radius);
 		}
 
 		.article-grid {
+			margin-top: var(--spacing-8);
 			padding: 0 var(--spacing-4);
 		}
 
@@ -927,6 +923,10 @@ const publishDate = formatDate(post.data.publishedAt);
 	@media (max-width: 600px) {
 		.article-title {
 			font-size: var(--font-size-3xl);
+		}
+
+		.article-excerpt {
+			font-size: var(--font-size-lg);
 		}
 
 		.more-grid {

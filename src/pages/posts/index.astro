@@ -1,4 +1,5 @@
 ---
+import { Image } from "emdash/ui";
 import BylineAvatar from "../../components/BylineAvatar.astro";
 import Pagination from "../../components/Pagination.astro";
 import { getPostPage } from "../../utils/archive";
@@ -69,6 +70,15 @@ const postsWithTags = posts.map((post) => ({
 								{post.data.excerpt && (
 									<p class="post-excerpt">{post.data.excerpt}</p>
 								)}
+								{post.data.featured_image && (
+									<div class="post-thumbnail">
+										<Image
+											image={post.data.featured_image}
+											alt=""
+											sizes="(max-width: 600px) 88px, 152px"
+										/>
+									</div>
+								)}
 							</a>
 							{tags.length > 0 && (
 								<div class="post-tags">
@@ -136,14 +146,39 @@ const postsWithTags = posts.map((post) => ({
 
 	.post-link {
 		display: block;
+		overflow-wrap: anywhere;
 		text-decoration: none;
 		color: inherit;
 	}
 
+	.post-link:has(.post-thumbnail) {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 152px;
+		column-gap: var(--spacing-6);
+		align-content: start;
+	}
+
+	.post-thumbnail {
+		grid-column: 2;
+		grid-row: 1 / 4;
+		align-self: start;
+		aspect-ratio: 16 / 10;
+		border-radius: var(--radius-lg);
+		background: var(--color-surface);
+		overflow: hidden;
+	}
+
+	.post-thumbnail :global(img) {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
 	.post-meta {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--spacing-3);
+		gap: var(--spacing-1) var(--spacing-3);
 		font-size: var(--font-size-sm);
 		color: var(--color-muted);
 		margin-bottom: var(--spacing-2);
@@ -159,6 +194,7 @@ const postsWithTags = posts.map((post) => ({
 	/* Post bylines */
 	.post-bylines {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 2px;
 	}
@@ -195,13 +231,14 @@ const postsWithTags = posts.map((post) => ({
 	.post-title {
 		font-size: var(--font-size-2xl);
 		font-weight: 600;
+		text-wrap: balance;
 		line-height: var(--leading-snug);
 		letter-spacing: var(--tracking-snug);
 		margin-bottom: var(--spacing-2);
 		transition: color var(--transition-fast);
 	}
 
-	.post-link:hover .post-title {
+	.post-link:is(:hover, :focus-visible) .post-title {
 		color: var(--color-accent);
 	}
 
@@ -247,6 +284,22 @@ const postsWithTags = posts.map((post) => ({
 
 		.post-title {
 			font-size: var(--font-size-xl);
+		}
+
+		.post-link:has(.post-thumbnail) {
+			grid-template-columns: minmax(0, 1fr) 88px;
+			column-gap: var(--spacing-3);
+		}
+
+		.post-thumbnail {
+			grid-row: 2;
+			aspect-ratio: 4 / 3;
+			margin-bottom: var(--spacing-2);
+		}
+
+		.post-meta,
+		.post-excerpt {
+			grid-column: 1 / -1;
 		}
 	}
 </style>

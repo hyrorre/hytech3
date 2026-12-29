@@ -4,9 +4,11 @@ This Japanese blog runs on Cloudflare Workers with D1 and R2. It incorporates ch
 
 ## What's Included
 
-- Featured post hero on the homepage
+- Featured post hero on the homepage and bordered cards with hover and keyboard focus states
+- Optional thumbnails in the post list and article titles above the featured image
 - Reading time estimates and paginated post, category, and tag archives (20 posts per page)
-- Full-text search with highlighted matches (30 results per page)
+- Header search with live suggestions on desktop (Ctrl/⌘ + K) and a search link on mobile
+- Full-text search across posts and pages with highlighted matches (30 results per page)
 - Japanese RSS feed
 - Draft previews and SEO metadata for posts and pages
 - Dark/light mode

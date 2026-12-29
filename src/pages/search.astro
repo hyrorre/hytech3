@@ -12,7 +12,7 @@ let unavailable = false;
 
 if (query) {
 	try {
-		response = await search(query, { collections: ["posts"], limit: 30, cursor });
+		response = await search(query, { collections: ["posts", "pages"], limit: 30, cursor });
 	} catch (error) {
 		if (error instanceof InvalidCursorError) return Astro.rewrite("/404");
 		if (!(error instanceof SearchUnavailableError)) throw error;
@@ -38,7 +38,8 @@ const results = response.items.map((result) => {
 	const title = result.title ?? "無題";
 	const isTitle = result.snippet?.replaceAll(/<\/?mark>/g, "") === escapeTitle(title);
 	return {
-		href: `/posts/${result.slug ?? result.id}`,
+		href: result.url ?? `/${result.collection}/${result.slug ?? result.id}`,
+		isPage: result.collection === "pages",
 		title,
 		highlightedTitle: isTitle ? result.snippet : undefined,
 		snippet: isTitle ? undefined : result.snippet,
@@ -58,7 +59,7 @@ if (results.length > 0) {
 
 <Base
 	title={query ? `検索結果: ${query}` : "検索"}
-	description="記事を検索します"
+	description="記事と固定ページを検索します"
 >
 	<section class="search-page">
 		<h1 class="search-title">検索</h1>
@@ -90,6 +91,7 @@ if (results.length > 0) {
 					{results.map((result) => (
 						<li class="search-result">
 							<a href={result.href} class="result-link">
+								{result.isPage && <span class="result-type">固定ページ</span>}
 								{result.highlightedTitle ? (
 									<h2 class="result-title" set:html={result.highlightedTitle} />
 								) : (
@@ -106,7 +108,7 @@ if (results.length > 0) {
 		}
 		{!unavailable && <Pagination cursor={cursor} nextCursor={nextCursor} query={query} />}
 
-		{!query && <p class="search-hint">キーワードを入力して記事を検索してください。</p>}
+		{!query && <p class="search-hint">キーワードを入力して記事や固定ページを検索してください。</p>}
 	</section>
 </Base>
 
@@ -167,6 +169,11 @@ if (results.length > 0) {
 
 	.search-hint {
 		color: var(--color-muted);
+	}
+
+	.result-type {
+		font-size: var(--font-size-xs);
+		color: var(--color-text-secondary);
 	}
 
 	.search-results {
