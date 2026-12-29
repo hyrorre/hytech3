@@ -46,19 +46,28 @@ A clean, minimal blog built with [EmDash](https://github.com/emdash-cms/emdash) 
 
 ## Local Development
 
+Use Node.js 22.23.4 or newer. The repository tracks `bun.lock`. To reproduce the tested dependency versions, use Bun 1.5 and run the following commands.
+
 ```bash
-pnpm install
-pnpm bootstrap
-pnpm dev
+bun install --frozen-lockfile
+bun run typecheck
+bun run dev
 ```
+
+The Cloudflare adapter uses local D1 during development. The `bootstrap` script targets a separate SQLite file (`data.db`).
+
+The `overrides` in `package.json` select security fixes for the HTML and CSS parsers used by EmDash and SVGO. Review them when upgrading those dependencies. Keep `css-select` compatible with `domutils` and run `bun audit` after updating the lockfile.
 
 ## Deploying
 
+Before the first deployment from EmDash 0.10 to 1.8, back up D1. EmDash runs database migrations automatically at runtime. Check the Worker bundle and bindings locally before deploying.
+
 ```bash
-pnpm deploy
+bun run build
+bunx wrangler deploy --dry-run
 ```
 
-Or click the deploy button above to set up the project in your Cloudflare account.
+Run `bun run deploy` to publish. Keep `@astrojs/cloudflare` on 14.x while the project uses `wrangler.jsonc`. Version 15 requires migrating to `cloudflare.config.ts`.
 
 ## See Also
 

@@ -5,3 +5,4 @@ uploads
 data.db
 .wrangler
 .env
+.emdash/migrations.json
